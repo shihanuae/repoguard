@@ -1,0 +1,67 @@
+from pathlib import Path
+
+from repoguard.scanner import scan_repository, summarize
+
+
+def make_repo(tmp_path: Path) -> Path:
+    (tmp_path / "README.md").write_text("# Demo\n", encoding="utf-8")
+    (tmp_path / "LICENSE").write_text("MIT\n", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text(".env\n", encoding="utf-8")
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_demo.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+    (tmp_path / ".github" / "workflows").mkdir(parents=True)
+    (tmp_path / ".github" / "workflows" / "ci.yml").write_text("name: CI\n", encoding="utf-8")
+    return tmp_path
+
+
+def test_clean_repository_has_no_basics_warnings(tmp_path):
+    findings = scan_repository(make_repo(tmp_path))
+    assert not any(f.check in {"project_basics", "testing", "automation"} for f in findings)
+
+
+def test_missing_basics_are_reported(tmp_path):
+    titles = {f.title for f in scan_repository(tmp_path)}
+    assert {"Missing README", "Missing LICENSE", "Missing .gitignore", "No obvious test files found"} <= titles
+
+
+def test_secret_value_is_not_in_finding(tmp_path):
+    repo = make_repo(tmp_path)
+    token = "ghp_" + "A" * 36
+    (repo / "settings.py").write_text(f'TOKEN = "{token}"\n', encoding="utf-8")
+    findings = scan_repository(repo)
+    secret_findings = [f for f in findings if f.check == "secret_hygiene"]
+    assert secret_findings
+    assert token not in repr(secret_findings)
+    assert secret_findings[0].severity == "high"
+
+
+def test_json_summary_counts_are_stable(tmp_path):
+    findings = scan_repository(tmp_path)
+    summary = summarize(findings)
+    assert set(summary) == {"high", "warning", "info"}
+    assert sum(summary.values()) == len(findings)
+
+
+def test_tracked_env_file_is_reported(tmp_path):
+    import subprocess
+
+    repo = make_repo(tmp_path)
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    (repo / ".env").write_text("APP_MODE=development\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "-f", ".env"], check=True)
+    findings = scan_repository(repo)
+    assert any(f.title == "Environment file is tracked by Git" for f in findings)
+
+
+def test_invalid_target_raises_value_error(tmp_path):
+    import pytest
+
+    with pytest.raises(ValueError, match="Not a directory"):
+        scan_repository(tmp_path / "missing")
+
+
+def test_negative_file_limit_is_rejected(tmp_path):
+    import pytest
+
+    with pytest.raises(ValueError, match="max_file_bytes"):
+        scan_repository(tmp_path, max_file_bytes=-1)
