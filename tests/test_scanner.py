@@ -137,3 +137,31 @@ def test_markdown_horizontal_rule_is_not_a_conflict_marker(tmp_path):
 
     findings = scan_repository(repo)
     assert not any(f.title == "Unresolved merge-conflict marker" for f in findings)
+
+
+def test_additional_provider_token_formats_are_detected(tmp_path):
+    repo = make_repo(tmp_path)
+    (repo / "settings.py").write_text(
+        'SLACK_TOKEN = "xoxb-' + 'A' * 20 + '"\\n'
+        'STRIPE_KEY = "sk_live_' + 'B' * 24 + '"\\n',
+        encoding="utf-8",
+    )
+
+    findings = scan_repository(repo)
+    titles = {f.title for f in findings}
+
+    assert "Possible Slack token" in titles
+    assert "Possible Stripe secret key" in titles
+
+
+def test_environment_lookups_and_obvious_placeholders_are_not_reported(tmp_path):
+    repo = make_repo(tmp_path)
+    (repo / "settings.py").write_text(
+        'API_KEY = os.environ.get("API_KEY")\\n'
+        'SECRET = "replace-with-your-real-secret-value"\\n'
+        'PASSWORD = "changeme"\\n',
+        encoding="utf-8",
+    )
+
+    findings = scan_repository(repo)
+    assert not any(f.check == "secret_hygiene" for f in findings)
