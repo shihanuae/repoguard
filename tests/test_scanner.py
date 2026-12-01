@@ -109,3 +109,31 @@ def test_zero_file_size_limit_is_valid(tmp_path):
     repo = make_repo(tmp_path)
     findings = scan_repository(repo, max_file_bytes=0)
     assert isinstance(findings, list)
+
+def test_unresolved_merge_conflict_markers_are_reported(tmp_path):
+    repo = make_repo(tmp_path)
+    source = repo / "app.py"
+    source.write_text(
+        "def value():\\n"
+        "<<<<<<< HEAD\\n"
+        "    return 1\\n"
+        "=======\\n"
+        "    return 2\\n"
+        ">>>>>>> feature-branch\\n",
+        encoding="utf-8",
+    )
+
+    findings = scan_repository(repo)
+    conflicts = [f for f in findings if f.title == "Unresolved merge-conflict marker"]
+
+    assert len(conflicts) == 2
+    assert {f.line for f in conflicts} == {2, 6}
+    assert all(f.severity == "warning" for f in conflicts)
+
+
+def test_markdown_horizontal_rule_is_not_a_conflict_marker(tmp_path):
+    repo = make_repo(tmp_path)
+    (repo / "notes.md").write_text("# Notes\\n\\n---\\n", encoding="utf-8")
+
+    findings = scan_repository(repo)
+    assert not any(f.title == "Unresolved merge-conflict marker" for f in findings)
