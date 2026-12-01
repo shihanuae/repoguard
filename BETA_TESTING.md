@@ -16,7 +16,8 @@ Thanks for trying RepoGuard. This short checklist is designed to validate the re
 3. Check whether the findings are understandable and point to a useful next step.
 4. Run `repoguard . --json` and confirm that valid JSON is printed.
 5. If Git is available, check whether a tracked `.env` file is reported. Do not create or commit a real secret for this test.
-6. If practical, run it against a small sample or throwaway repository with a known missing README or test file, and see whether the result matches what you expect.
+6. If practical, create a throwaway text file named `sample.pem` containing only the synthetic line `-----BEGIN PRIVATE KEY-----`, then confirm RepoGuard flags the header without displaying key contents. Delete the sample file after testing; never use a real private key.
+7. If practical, run it against a small sample or throwaway repository with a known missing README or test file, and see whether the result matches what you expect.
 
 ## What to report
 
@@ -32,6 +33,6 @@ For a reproducible crash or incorrect behaviour, use the [bug report form](https
 
 ## Important limitations
 
-RepoGuard is an early-stage heuristic hygiene scanner, not a comprehensive security scanner. A clean result does not prove a repository is secure. Secret-pattern checks can produce false positives and false negatives; binary files and files over the text-inspection limit are not inspected for text-based secret patterns. See the README for the full scope.
+RepoGuard is an early-stage heuristic hygiene scanner, not a comprehensive security scanner. A clean result does not prove a repository is secure. Secret-pattern checks can produce false positives and false negatives; binary files and files over the text-inspection limit are not inspected for text-based secret patterns. Private-key header checks currently cover text files ending in `.pem` and `.key`, not every key format or container. See the README for the full scope.
 
 Please keep reports minimal and safe: use synthetic examples, redact usernames and local paths, and never attach private repository contents or actual credentials.
