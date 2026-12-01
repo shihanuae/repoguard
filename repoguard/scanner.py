@@ -113,7 +113,11 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
         raise ValueError("max_file_bytes must be non-negative")
 
     findings: list[Finding] = []
+    coverage_complete = True
+
     def report_inspection_error(error: OSError) -> None:
+        nonlocal coverage_complete
+        coverage_complete = False
         raw_path = getattr(error, "filename", None)
         display_path = None
         if raw_path:
@@ -127,6 +131,7 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
             display_path,
         ))
 
+    top_level_inspected = True
     try:
         top_files = {
             p.name.lower() for p in root.iterdir()
@@ -135,16 +140,18 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
     except OSError as error:
         report_inspection_error(error)
         top_files = set()
+        top_level_inspected = False
 
     required = {
         "README": ("readme.md", "readme", "readme.rst", "readme.txt"),
         "LICENSE": ("license", "license.md", "license.txt", "copying"),
         ".gitignore": (".gitignore",),
     }
-    for label, candidates in required.items():
-        if not any(name in top_files for name in candidates):
-            findings.append(Finding("project_basics", "warning", f"Missing {label}",
-                                    f"Add a {label} file so contributors and tools know how to use or handle this project."))
+    if top_level_inspected:
+        for label, candidates in required.items():
+            if not any(name in top_files for name in candidates):
+                findings.append(Finding("project_basics", "warning", f"Missing {label}",
+                                        f"Add a {label} file so contributors and tools know how to use or handle this project."))
 
     has_test_files = False
     has_workflow = False
@@ -201,10 +208,10 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
                 findings.append(Finding("secret_hygiene", "high", f"Possible {detected}",
                                         "A credential-like value was detected. The value is deliberately not displayed; verify locally and rotate it if real.", rel, line_no))
 
-    if not has_test_files:
+    if coverage_complete and not has_test_files:
         findings.append(Finding("testing", "warning", "No obvious test files found",
                                 "Add automated tests so changes can be checked consistently."))
-    if not has_workflow:
+    if coverage_complete and not has_workflow:
         findings.append(Finding("automation", "info", "No GitHub Actions workflow found",
                                 "Consider adding CI to run tests and quality checks on each pull request."))
 
