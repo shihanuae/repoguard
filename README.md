@@ -57,7 +57,7 @@ Exit codes:
 | Testing | Obvious test directories/files |
 | Automation | GitHub Actions workflow presence |
 | Secret hygiene | Common token formats, private-key headers, credential-like assignments, and tracked `.env` files |
-| Repository hygiene | Files larger than 10 MB |
+| Repository hygiene | Files larger than 10 MB and unresolved Git merge-conflict markers |
 
 Credential-like values are never printed in findings. Detection is heuristic and can produce false positives or miss secrets; review locally and rotate any credential that may have been exposed. Removing a secret from the latest commit does not remove it from Git history.
 
