@@ -1,7 +1,6 @@
 name: Beta feedback
 description: Share a false positive, missed finding, or first-run experience
 title: "[Beta feedback]: "
-labels: ["beta feedback"]
 body:
   - type: markdown
     attributes:
