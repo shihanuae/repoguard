@@ -264,3 +264,24 @@ def test_generic_secret_detection_keeps_specific_provider_detection(tmp_path):
     findings = [f for f in scan_repository(repo) if f.check == "secret_hygiene"]
     assert len(findings) == 1
     assert findings[0].title == "Possible GitHub personal access token"
+
+
+
+def test_unreadable_directory_is_reported_as_incomplete_scan(tmp_path, monkeypatch):
+    import repoguard.scanner as scanner
+
+    repo = make_repo(tmp_path)
+    blocked = repo / "restricted"
+
+    def fake_walk(root, *, topdown, followlinks, onerror):
+        onerror(PermissionError(13, "Permission denied", str(blocked)))
+        return iter(())
+
+    monkeypatch.setattr(scanner.os, "walk", fake_walk)
+    findings = scan_repository(repo)
+
+    coverage = [f for f in findings if f.check == "scan_coverage"]
+    assert len(coverage) == 1
+    assert coverage[0].title == "Could not inspect part of repository"
+    assert coverage[0].path == "restricted"
+    assert coverage[0].severity == "warning"
