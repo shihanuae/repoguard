@@ -8,3 +8,5 @@
 - Add unit tests and GitHub Actions CI.
 - Stream repository traversal, skip symlinks and common generated directories, and report incomplete scans when filesystem access fails.
 - Add actionable remediation guidance and broaden common test-file discovery.
+- Scope tracked environment-file checks to the selected scan directory, including scans of nested folders.
+- Document a complete isolated-environment installation and first-scan workflow.
