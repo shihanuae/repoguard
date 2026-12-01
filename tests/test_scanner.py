@@ -285,3 +285,23 @@ def test_unreadable_directory_is_reported_as_incomplete_scan(tmp_path, monkeypat
     assert coverage[0].title == "Could not inspect part of repository"
     assert coverage[0].path == "restricted"
     assert coverage[0].severity == "warning"
+
+
+
+def test_inaccessible_repository_root_does_not_create_absence_warnings(tmp_path, monkeypatch):
+    import repoguard.scanner as scanner
+
+    repo = make_repo(tmp_path)
+    original_iterdir = Path.iterdir
+
+    def blocked_root_iterdir(path):
+        if path == repo:
+            raise PermissionError(13, "Permission denied", str(repo))
+        return original_iterdir(path)
+
+    monkeypatch.setattr(Path, "iterdir", blocked_root_iterdir)
+    findings = scan_repository(repo)
+
+    assert any(f.check == "scan_coverage" for f in findings)
+    assert not any(f.title.startswith("Missing ") for f in findings)
+    assert not any(f.title in {"No obvious test files found", "No GitHub Actions workflow found"} for f in findings)
