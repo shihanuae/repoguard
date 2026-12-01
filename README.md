@@ -8,12 +8,37 @@
 
 ## Install
 
-Requires Python 3.10 or newer.
+Requires Python 3.10 or newer and Git.
 
-From a cloned repository:
+Clone the repository, create an isolated environment, and install RepoGuard:
+
+```bash
+git clone https://github.com/shihanuae/repoguard.git
+cd repoguard
+python -m venv .venv
+```
+
+Activate the environment:
+
+```bash
+# macOS / Linux
+source .venv/bin/activate
+
+# Windows PowerShell
+.venv\\Scripts\\Activate.ps1
+```
+
+Install and run your first scan:
 
 ```bash
 python -m pip install .
+repoguard .
+```
+
+To scan another local project, pass its directory:
+
+```bash
+repoguard ../my-project
 ```
 
 For development:
