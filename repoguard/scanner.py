@@ -129,6 +129,9 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
         except (OSError, UnicodeError):
             continue
         for line_no, line in enumerate(content.splitlines(), 1):
+            if CONFLICT_MARKER.match(line):
+                findings.append(Finding("repository_hygiene", "warning", "Unresolved merge-conflict marker",
+                                        "A Git conflict marker remains in this file. Resolve the conflict before merging or releasing.", rel, line_no))
             if rel.lower().endswith((".md", ".rst")) and any(word in line.lower() for word in ("example", "placeholder", "your_api_key")):
                 continue
             for label, pattern in SECRET_PATTERNS:
