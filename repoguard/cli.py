@@ -24,6 +24,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _remediation(item: Finding) -> str:
+    if item.check == "scan_coverage":
+        return "Check filesystem permissions and storage health, then rerun RepoGuard to get a complete scan."
     if item.title == "Environment file is tracked by Git":
         return "Remove the file from Git tracking, keep local values out of commits, and rotate any real credentials. Check Git history too."
     if item.title.startswith("Possible "):
