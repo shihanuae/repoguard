@@ -33,6 +33,7 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 ENV_NAME = re.compile(r"(^|/)\.env(?:\.[^/]+)?$")
 CONFLICT_MARKER = re.compile(r"^(?:<{7}|>{7})(?:\s|$)")
+TEST_SUFFIXES = (".py", ".js", ".jsx", ".ts", ".tsx")
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,15 @@ def _iter_files(root: Path) -> Iterable[Path]:
                 yield path
 
 
+def _is_test_file(path: str) -> bool:
+    name = Path(path).name.lower()
+    if name.startswith("test_"):
+        return True
+    if any(name.endswith(f"_test{suffix}") for suffix in TEST_SUFFIXES):
+        return True
+    return any(f".{kind}." in name for kind in ("test", "spec"))
+
+
 def _is_text_candidate(path: Path) -> bool:
     return path.suffix.lower() in TEXT_SUFFIXES or path.name in {"Dockerfile", "Makefile"} or path.name.startswith(".env")
 
@@ -87,7 +97,10 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
         raise ValueError("max_file_bytes must be non-negative")
 
     findings: list[Finding] = []
-    top_names = {p.name.lower() for p in root.iterdir()}
+    top_files = {
+        p.name.lower() for p in root.iterdir()
+        if p.is_file() and not p.is_symlink()
+    }
 
     required = {
         "README": ("readme.md", "readme", "readme.rst", "readme.txt"),
@@ -95,7 +108,7 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
         ".gitignore": (".gitignore",),
     }
     for label, candidates in required.items():
-        if not any(name in top_names for name in candidates):
+        if not any(name in top_files for name in candidates):
             findings.append(Finding("project_basics", "warning", f"Missing {label}",
                                     f"Add a {label} file so contributors and tools know how to use or handle this project."))
 
@@ -103,8 +116,11 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
     relative_files = {p.relative_to(root).as_posix() for p in all_files}
     lower_paths = {p.lower() for p in relative_files}
 
-    if not any(p.startswith(("tests/", "test/")) or "/tests/" in p or "/test/" in p
-               or Path(p).name.startswith("test_") for p in lower_paths):
+    if not any(
+        p.startswith(("tests/", "test/")) or "/tests/" in p or "/test/" in p
+        or _is_test_file(p)
+        for p in lower_paths
+    ):
         findings.append(Finding("testing", "warning", "No obvious test files found",
                                 "Add automated tests so changes can be checked consistently."))
 
