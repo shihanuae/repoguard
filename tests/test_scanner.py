@@ -193,3 +193,41 @@ def test_symlinked_file_is_not_scanned(tmp_path):
     findings = scan_repository(repo)
     assert not any(f.path == "linked.py" for f in findings)
     outside.unlink()
+
+
+def test_symlinked_directory_is_not_traversed(tmp_path):
+    repo = make_repo(tmp_path)
+    outside = tmp_path.parent / "outside-tree"
+    outside.mkdir()
+    (outside / "leaked.py").write_text(
+        'API_KEY = "' + "R" * 24 + '"\n', encoding="utf-8"
+    )
+    (repo / "linked-tree").symlink_to(outside, target_is_directory=True)
+
+    findings = scan_repository(repo)
+    assert not any(f.path and f.path.startswith("linked-tree/") for f in findings)
+
+
+def test_pytest_alternate_test_filename_is_recognised(tmp_path):
+    (tmp_path / "module_test.py").write_text("def test_ok():\n    pass\n", encoding="utf-8")
+    titles = {f.title for f in scan_repository(tmp_path)}
+    assert "No obvious test files found" not in titles
+
+
+def test_javascript_test_and_spec_files_are_recognised(tmp_path):
+    (tmp_path / "component.test.tsx").write_text("export {}\n", encoding="utf-8")
+    (tmp_path / "service.spec.js").write_text("module.exports = {}\n", encoding="utf-8")
+    titles = {f.title for f in scan_repository(tmp_path)}
+    assert "No obvious test files found" not in titles
+
+
+def test_readme_directory_and_license_symlink_do_not_count_as_project_files(tmp_path):
+    (tmp_path / "README.md").mkdir()
+    outside_license = tmp_path.parent / "outside-license"
+    outside_license.write_text("MIT\n", encoding="utf-8")
+    (tmp_path / "LICENSE").symlink_to(outside_license)
+
+    titles = {f.title for f in scan_repository(tmp_path)}
+    assert "Missing README" in titles
+    assert "Missing LICENSE" in titles
+    outside_license.unlink()
