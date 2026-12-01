@@ -146,21 +146,8 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
             findings.append(Finding("project_basics", "warning", f"Missing {label}",
                                     f"Add a {label} file so contributors and tools know how to use or handle this project."))
 
-    all_files = list(_iter_files(root, on_error=report_inspection_error))
-    relative_files = {p.relative_to(root).as_posix() for p in all_files}
-    lower_paths = {p.lower() for p in relative_files}
-
-    if not any(
-        p.startswith(("tests/", "test/")) or "/tests/" in p or "/test/" in p
-        or _is_test_file(p)
-        for p in lower_paths
-    ):
-        findings.append(Finding("testing", "warning", "No obvious test files found",
-                                "Add automated tests so changes can be checked consistently."))
-
-    if not any(p.startswith(".github/workflows/") for p in lower_paths):
-        findings.append(Finding("automation", "info", "No GitHub Actions workflow found",
-                                "Consider adding CI to run tests and quality checks on each pull request."))
+    has_test_files = False
+    has_workflow = False
 
     tracked = _tracked_files(root)
     if tracked is not None:
@@ -169,8 +156,17 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
                 findings.append(Finding("secret_hygiene", "high", "Environment file is tracked by Git",
                                         "A tracked .env file may contain credentials. Review it and rotate any exposed secrets; removing it from the latest commit does not erase Git history.", item))
 
-    for path in all_files:
+    for path in _iter_files(root, on_error=report_inspection_error):
         rel = path.relative_to(root).as_posix()
+        lower_rel = rel.lower()
+        if (
+            lower_rel.startswith(("tests/", "test/"))
+            or "/tests/" in lower_rel or "/test/" in lower_rel
+            or _is_test_file(lower_rel)
+        ):
+            has_test_files = True
+        if lower_rel.startswith(".github/workflows/"):
+            has_workflow = True
         try:
             size = path.stat().st_size
         except OSError as error:
@@ -204,6 +200,13 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
             if detected:
                 findings.append(Finding("secret_hygiene", "high", f"Possible {detected}",
                                         "A credential-like value was detected. The value is deliberately not displayed; verify locally and rotate it if real.", rel, line_no))
+
+    if not has_test_files:
+        findings.append(Finding("testing", "warning", "No obvious test files found",
+                                "Add automated tests so changes can be checked consistently."))
+    if not has_workflow:
+        findings.append(Finding("automation", "info", "No GitHub Actions workflow found",
+                                "Consider adding CI to run tests and quality checks on each pull request."))
 
     return sorted(findings, key=lambda f: ({"high": 0, "warning": 1, "info": 2}.get(f.severity, 3), f.check, f.path or "", f.line or 0))
 
