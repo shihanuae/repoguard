@@ -110,6 +110,7 @@ def test_zero_file_size_limit_is_valid(tmp_path):
     findings = scan_repository(repo, max_file_bytes=0)
     assert isinstance(findings, list)
 
+
 def test_unresolved_merge_conflict_markers_are_reported(tmp_path):
     repo = make_repo(tmp_path)
     source = repo / "app.py"
@@ -142,8 +143,8 @@ def test_markdown_horizontal_rule_is_not_a_conflict_marker(tmp_path):
 def test_additional_provider_token_formats_are_detected(tmp_path):
     repo = make_repo(tmp_path)
     (repo / "settings.py").write_text(
-        'SLACK_TOKEN = "xoxb-' + 'A' * 20 + '"\n'
-        'STRIPE_KEY = "sk_live_' + 'B' * 24 + '"\n',
+        'SLACK_TOKEN = "xoxb-' + "A" * 20 + '"\n'
+        'STRIPE_KEY = "sk_live_' + "B" * 24 + '"\n',
         encoding="utf-8",
     )
 
@@ -165,3 +166,30 @@ def test_environment_lookups_and_obvious_placeholders_are_not_reported(tmp_path)
 
     findings = scan_repository(repo)
     assert not any(f.check == "secret_hygiene" for f in findings)
+
+
+def test_dependency_and_build_directories_are_skipped(tmp_path):
+    repo = make_repo(tmp_path)
+    for directory in (".venv", "node_modules", "dist", "build", "__pycache__"):
+        nested = repo / directory
+        nested.mkdir()
+        (nested / "leaked.py").write_text(
+            'API_KEY = "' + "Z" * 24 + '"\n', encoding="utf-8"
+        )
+
+    findings = scan_repository(repo)
+    assert not any(f.path and any(part in f.path.split("/") for part in
+                                  (".venv", "node_modules", "dist", "build", "__pycache__"))
+                   for f in findings)
+
+
+def test_symlinked_file_is_not_scanned(tmp_path):
+    repo = make_repo(tmp_path)
+    outside = tmp_path.parent / "outside-secret.py"
+    outside.write_text('API_KEY = "' + "Q" * 24 + '"\n', encoding="utf-8")
+    link = repo / "linked.py"
+    link.symlink_to(outside)
+
+    findings = scan_repository(repo)
+    assert not any(f.path == "linked.py" for f in findings)
+    outside.unlink()
