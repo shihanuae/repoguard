@@ -1,0 +1,144 @@
+"""Repository checks with conservative, explainable heuristics."""
+from __future__ import annotations
+
+import re
+import subprocess
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Iterable
+
+SKIP_DIRS = {
+    ".git", ".hg", ".svn", ".venv", "venv", "env", "node_modules",
+    "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache",
+    "dist", "build", "coverage", ".next", ".turbo",
+}
+TEXT_SUFFIXES = {
+    ".py", ".js", ".jsx", ".ts", ".tsx", ".json", ".yaml", ".yml",
+    ".toml", ".ini", ".cfg", ".env", ".sh", ".bash", ".md", ".txt",
+    ".html", ".css", ".scss", ".sql", ".xml", ".properties", ".conf",
+}
+SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("AWS access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("GitHub personal access token", re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{30,}\b")),
+    ("GitHub fine-grained token", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{40,}\b")),
+    ("Private key material", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
+    ("Generic credential assignment", re.compile(
+        r"(?i)\b(?:api[_-]?key|secret|password|access[_-]?token)\b\s*[:=]\s*['\"]?"
+        r"(?!\s*(?:your[_ -]?|replace[_ -]?me|changeme|example|placeholder|xxx))"
+        r"[A-Za-z0-9_./+=-]{16,}"
+    )),
+)
+ENV_NAME = re.compile(r"(^|/)\.env(?:\.[^/]+)?$")
+
+
+@dataclass(frozen=True)
+class Finding:
+    check: str
+    severity: str
+    title: str
+    detail: str
+    path: str | None = None
+    line: int | None = None
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def _tracked_files(root: Path) -> set[str] | None:
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z"],
+            check=False, capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    return {item for item in result.stdout.split("\0") if item}
+
+
+def _iter_files(root: Path) -> Iterable[Path]:
+    for path in root.rglob("*"):
+        try:
+            relative = path.relative_to(root)
+        except ValueError:
+            continue
+        if any(part in SKIP_DIRS for part in relative.parts):
+            continue
+        if path.is_file() and not path.is_symlink():
+            yield path
+
+
+def _is_text_candidate(path: Path) -> bool:
+    return path.suffix.lower() in TEXT_SUFFIXES or path.name in {"Dockerfile", "Makefile"} or path.name.startswith(".env")
+
+
+def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> list[Finding]:
+    root = Path(target).expanduser().resolve()
+    if not root.exists() or not root.is_dir():
+        raise ValueError(f"Not a directory: {root}")
+    if max_file_bytes < 0:
+        raise ValueError("max_file_bytes must be non-negative")
+
+    findings: list[Finding] = []
+    top_names = {p.name.lower() for p in root.iterdir()}
+
+    required = {
+        "README": ("readme.md", "readme", "readme.rst", "readme.txt"),
+        "LICENSE": ("license", "license.md", "license.txt", "copying"),
+        ".gitignore": (".gitignore",),
+    }
+    for label, candidates in required.items():
+        if not any(name in top_names for name in candidates):
+            findings.append(Finding("project_basics", "warning", f"Missing {label}",
+                                    f"Add a {label} file so contributors and tools know how to use or handle this project."))
+
+    all_files = list(_iter_files(root))
+    relative_files = {p.relative_to(root).as_posix() for p in all_files}
+    lower_paths = {p.lower() for p in relative_files}
+
+    if not any(p.startswith(("tests/", "test/")) or "/tests/" in p or "/test/" in p
+               or Path(p).name.startswith("test_") for p in lower_paths):
+        findings.append(Finding("testing", "warning", "No obvious test files found",
+                                "Add automated tests so changes can be checked consistently."))
+
+    if not any(p.startswith(".github/workflows/") for p in lower_paths):
+        findings.append(Finding("automation", "info", "No GitHub Actions workflow found",
+                                "Consider adding CI to run tests and quality checks on each pull request."))
+
+    tracked = _tracked_files(root)
+    if tracked is not None:
+        for item in sorted(tracked):
+            if ENV_NAME.search(item) and Path(item).name not in {".env.example", ".env.sample", ".env.template"}:
+                findings.append(Finding("secret_hygiene", "high", "Environment file is tracked by Git",
+                                        "A tracked .env file may contain credentials. Review it and rotate any exposed secrets; removing it from the latest commit does not erase Git history.", item))
+
+    for path in all_files:
+        rel = path.relative_to(root).as_posix()
+        try:
+            size = path.stat().st_size
+        except OSError:
+            continue
+        if size > 10_000_000:
+            findings.append(Finding("repository_hygiene", "warning", "Large file in repository",
+                                    f"File is {size / 1_000_000:.1f} MB. Consider Git LFS or external artifact storage if this is not intentional.", rel))
+        if size > max_file_bytes or not _is_text_candidate(path):
+            continue
+        try:
+            content = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            continue
+        for line_no, line in enumerate(content.splitlines(), 1):
+            if rel.lower().endswith((".md", ".rst")) and any(word in line.lower() for word in ("example", "placeholder", "your_api_key")):
+                continue
+            for label, pattern in SECRET_PATTERNS:
+                if pattern.search(line):
+                    findings.append(Finding("secret_hygiene", "high", f"Possible {label}",
+                                            "A credential-like value was detected. The value is deliberately not displayed; verify locally and rotate it if real.", rel, line_no))
+                    break
+
+    return sorted(findings, key=lambda f: ({"high": 0, "warning": 1, "info": 2}.get(f.severity, 3), f.check, f.path or "", f.line or 0))
+
+
+def summarize(findings: list[Finding]) -> dict[str, int]:
+    return {severity: sum(f.severity == severity for f in findings) for severity in ("high", "warning", "info")}
