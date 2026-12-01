@@ -29,6 +29,7 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     )),
 )
 ENV_NAME = re.compile(r"(^|/)\.env(?:\.[^/]+)?$")
+CONFLICT_MARKER = re.compile(r"^(?:<{7}|>{7})(?:\s|$)")
 
 
 @dataclass(frozen=True)
