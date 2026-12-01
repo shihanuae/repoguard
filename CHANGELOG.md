@@ -10,3 +10,4 @@
 - Add actionable remediation guidance and broaden common test-file discovery.
 - Scope tracked environment-file checks to the selected scan directory, including scans of nested folders.
 - Document a complete isolated-environment installation and first-scan workflow.
+- Clarify that Git is optional and only required for tracked environment-file detection.
