@@ -53,16 +53,30 @@ class Finding:
 
 
 def _tracked_files(root: Path) -> set[str] | None:
+    """Return tracked paths relative to the scan root, not the Git worktree root."""
     try:
+        prefix_result = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--show-prefix"],
+            check=False, capture_output=True, text=True, timeout=5,
+        )
+        if prefix_result.returncode != 0:
+            return None
+        prefix = prefix_result.stdout.strip().replace("\\", "/")
+        if prefix and not prefix.endswith("/"):
+            prefix += "/"
+
         result = subprocess.run(
-            ["git", "-C", str(root), "ls-files", "-z"],
+            ["git", "-C", str(root), "ls-files", "-z", "--full-name"],
             check=False, capture_output=True, text=True, timeout=5,
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
     if result.returncode != 0:
         return None
-    return {item for item in result.stdout.split("\0") if item}
+    tracked = {item for item in result.stdout.split("\0") if item}
+    if not prefix:
+        return tracked
+    return {item[len(prefix):] for item in tracked if item.startswith(prefix)}
 
 
 def _iter_files(
