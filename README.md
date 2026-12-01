@@ -1,0 +1,72 @@
+# RepoGuard
+
+**A fast, local-first repository hygiene and risk scanner.** RepoGuard checks for missing project essentials, absent test/CI signals, tracked environment files, credential-like strings, and unusually large files. It runs locally, needs no API key, and has no runtime dependencies.
+
+> RepoGuard is an early-stage developer tool using explainable heuristics. It is not a secret-management system, malware scanner, compliance product, or substitute for a professional security review. A clean scan does not prove a repository is secure.
+
+## Install
+
+Requires Python 3.10 or newer.
+
+From a cloned repository:
+
+```bash
+python -m pip install .
+```
+
+For development:
+
+```bash
+python -m pip install -e . pytest
+python -m pytest
+```
+
+## Usage
+
+Scan the current directory:
+
+```bash
+repoguard
+```
+
+Scan a specific project and emit JSON:
+
+```bash
+repoguard ./my-project --json
+```
+
+Use in CI and fail on warnings as well as high-severity findings:
+
+```bash
+repoguard . --fail-on warning
+```
+
+Exit codes:
+
+- `0`: no finding at the configured failure threshold
+- `1`: a finding met the configured failure threshold
+- `2`: invalid target path or usage error
+
+## Checks
+
+| Check | What it looks for |
+|---|---|
+| Project basics | README, licence, and `.gitignore` |
+| Testing | Obvious test directories/files |
+| Automation | GitHub Actions workflow presence |
+| Secret hygiene | Common token formats, private-key headers, credential-like assignments, and tracked `.env` files |
+| Repository hygiene | Files larger than 10 MB |
+
+Credential-like values are never printed in findings. Detection is heuristic and can produce false positives or miss secrets; review locally and rotate any credential that may have been exposed. Removing a secret from the latest commit does not remove it from Git history.
+
+## Scope and privacy
+
+- All scanning happens on your machine.
+- RepoGuard does not upload repository contents or make network requests.
+- `.git`, virtual environments, dependency folders, build outputs, and common caches are skipped.
+- Binary files are not inspected for text-based secret patterns.
+- Only files up to 1 MB are inspected for text patterns by default.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
