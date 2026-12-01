@@ -1,0 +1,58 @@
+name: Bug report
+description: Report a reproducible RepoGuard problem
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve RepoGuard. Please do not include real credentials, tokens, private keys, or private source code. Redact sensitive values before submitting.
+  - type: input
+    id: version
+    attributes:
+      label: RepoGuard version
+      description: Output of `repoguard --version`
+      placeholder: "RepoGuard 0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: "3.12.1"
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11, macOS 15, Ubuntu 24.04..."
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command used
+      description: Include the command and flags, but remove private paths if needed.
+      placeholder: "repoguard . --json"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Share safe, synthetic examples only. Do not paste real secrets or proprietary code.
+    validations:
+      required: false
