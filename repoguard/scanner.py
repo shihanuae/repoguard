@@ -21,6 +21,8 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("AWS access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("GitHub personal access token", re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{30,}\b")),
     ("GitHub fine-grained token", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{40,}\b")),
+    ("Slack token", re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b")),
+    ("Stripe secret key", re.compile(r"\b(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,}\b")),
     ("Private key material", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
     ("Generic credential assignment", re.compile(
         r"(?i)\b(?:api[_-]?key|secret|password|access[_-]?token)\b\s*[:=]\s*['\"]?"
@@ -133,8 +135,6 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
             if CONFLICT_MARKER.match(line):
                 findings.append(Finding("repository_hygiene", "warning", "Unresolved merge-conflict marker",
                                         "A Git conflict marker remains in this file. Resolve the conflict before merging or releasing.", rel, line_no))
-            if rel.lower().endswith((".md", ".rst")) and any(word in line.lower() for word in ("example", "placeholder", "your_api_key")):
-                continue
             for label, pattern in SECRET_PATTERNS:
                 if pattern.search(line):
                     findings.append(Finding("secret_hygiene", "high", f"Possible {label}",
