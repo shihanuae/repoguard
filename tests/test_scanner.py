@@ -231,3 +231,36 @@ def test_readme_directory_and_license_symlink_do_not_count_as_project_files(tmp_
     assert "Missing README" in titles
     assert "Missing LICENSE" in titles
     outside_license.unlink()
+
+
+def test_generic_secret_assignment_is_detected_without_exposing_value(tmp_path):
+    repo = make_repo(tmp_path)
+    secret = "Ab9_" + "C" * 28
+    (repo / "settings.py").write_text(f'SECRET_KEY = "{secret}"\n', encoding="utf-8")
+
+    findings = [f for f in scan_repository(repo) if f.title == "Possible Generic credential assignment"]
+    assert len(findings) == 1
+    assert secret not in repr(findings)
+
+
+def test_generic_placeholder_values_are_not_reported(tmp_path):
+    repo = make_repo(tmp_path)
+    (repo / "settings.py").write_text(
+        'SECRET_KEY = "replace-me-with-your-real-secret-value"\n'
+        'API_KEY = "example_api_key_value_12345"\n'
+        'PASSWORD = "dummy-password-value-123456"\n',
+        encoding="utf-8",
+    )
+
+    findings = [f for f in scan_repository(repo) if f.check == "secret_hygiene"]
+    assert not findings
+
+
+def test_generic_secret_detection_keeps_specific_provider_detection(tmp_path):
+    repo = make_repo(tmp_path)
+    token = "ghp_" + "A" * 36
+    (repo / "settings.py").write_text(f'TOKEN = "{token}"\n', encoding="utf-8")
+
+    findings = [f for f in scan_repository(repo) if f.check == "secret_hygiene"]
+    assert len(findings) == 1
+    assert findings[0].title == "Possible GitHub personal access token"
