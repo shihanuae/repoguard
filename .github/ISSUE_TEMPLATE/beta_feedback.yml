@@ -1,0 +1,58 @@
+name: Beta feedback
+description: Share a false positive, missed finding, or first-run experience
+title: "[Beta feedback]: "
+labels: ["beta feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for trying RepoGuard. Specific, honest feedback is more useful than a rating alone.
+
+        **Never post real credentials, tokens, private keys, private repository contents, or personal data.** Use synthetic examples and redact local usernames or paths.
+  - type: dropdown
+    id: feedback_type
+    attributes:
+      label: What kind of feedback is this?
+      options:
+        - False positive (RepoGuard flagged something harmless)
+        - Missed finding (RepoGuard did not flag something expected)
+        - Installation or first-run problem
+        - Confusing output or documentation
+        - Performance or compatibility
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: RepoGuard version
+      placeholder: "RepoGuard 0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Python version and operating system
+      placeholder: "Python 3.12 on Ubuntu 24.04"
+    validations:
+      required: true
+  - type: textarea
+    id: experience
+    attributes:
+      label: What happened?
+      description: Describe what you tried and what you expected. Include safe, synthetic examples where useful.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: How did this affect your workflow?
+      placeholder: "I ignored the warning because..."
+    validations:
+      required: false
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: What would improve the experience?
+    validations:
+      required: false
