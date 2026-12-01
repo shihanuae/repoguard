@@ -25,12 +25,15 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("Slack token", re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b")),
     ("Stripe secret key", re.compile(r"\b(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,}\b")),
     ("Private key material", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
-    ("Generic credential assignment", re.compile(
-        r"(?i)\b(?:api[_-]?key|secret|password|access[_-]?token)\b\s*[:=]\s*['\"]?"
-        r"(?!\s*(?:your[_ -]?|replace[_ -]?me|changeme|example|placeholder|xxx))"
-        r"[A-Za-z0-9_./+=-]{16,}"
-    )),
 )
+GENERIC_CREDENTIAL_PATTERN = re.compile(
+    r"(?i)\b(?:api[_-]?key|secret(?:[_-]?key)?|password|access[_-]?token)\b"
+    r"\s*[:=]\s*['\"]?(?P<value>[A-Za-z0-9_./+=-]{16,})"
+)
+PLACEHOLDER_WORDS = {
+    "changeme", "example", "placeholder", "dummy", "fake", "sample",
+    "test", "testing", "notreal", "notsecret", "your", "replace", "xxx",
+}
 ENV_NAME = re.compile(r"(^|/)\.env(?:\.[^/]+)?$")
 CONFLICT_MARKER = re.compile(r"^(?:<{7}|>{7})(?:\s|$)")
 TEST_SUFFIXES = (".py", ".js", ".jsx", ".ts", ".tsx")
@@ -83,6 +86,15 @@ def _is_test_file(path: str) -> bool:
     if any(name.endswith(f"_test{suffix}") for suffix in TEST_SUFFIXES):
         return True
     return any(f".{kind}." in name for kind in ("test", "spec"))
+
+
+def _is_placeholder(value: str) -> bool:
+    """Conservatively ignore common fixture values, not arbitrary long credentials."""
+    words = set(re.findall(r"[a-z]+", value.casefold()))
+    compact = re.sub(r"[^a-z]", "", value.casefold())
+    return bool(words & PLACEHOLDER_WORDS) or any(
+        marker in compact for marker in ("yourapikey", "replacewith", "notareal")
+    )
 
 
 def _is_text_candidate(path: Path) -> bool:
@@ -154,11 +166,18 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
             if CONFLICT_MARKER.match(line):
                 findings.append(Finding("repository_hygiene", "warning", "Unresolved merge-conflict marker",
                                         "A Git conflict marker remains in this file. Resolve the conflict before merging or releasing.", rel, line_no))
+            detected = None
             for label, pattern in SECRET_PATTERNS:
                 if pattern.search(line):
-                    findings.append(Finding("secret_hygiene", "high", f"Possible {label}",
-                                            "A credential-like value was detected. The value is deliberately not displayed; verify locally and rotate it if real.", rel, line_no))
+                    detected = label
                     break
+            if detected is None:
+                generic = GENERIC_CREDENTIAL_PATTERN.search(line)
+                if generic and not _is_placeholder(generic.group("value")):
+                    detected = "Generic credential assignment"
+            if detected:
+                findings.append(Finding("secret_hygiene", "high", f"Possible {detected}",
+                                        "A credential-like value was detected. The value is deliberately not displayed; verify locally and rotate it if real.", rel, line_no))
 
     return sorted(findings, key=lambda f: ({"high": 0, "warning": 1, "info": 2}.get(f.severity, 3), f.check, f.path or "", f.line or 0))
 
