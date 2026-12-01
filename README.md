@@ -81,7 +81,7 @@ Exit codes:
 | Project basics | README, licence, and `.gitignore` |
 | Testing | Obvious test directories/files |
 | Automation | GitHub Actions workflow presence |
-| Secret hygiene | Common GitHub, Slack, and Stripe token formats, private-key headers, credential-like assignments, and tracked `.env` files |
+| Secret hygiene | Common GitHub, Slack, and Stripe token formats, private-key headers in `.pem` and `.key` files, credential-like assignments, and tracked `.env` files |
 | Repository hygiene | Files larger than 10 MB and unresolved Git merge-conflict markers |
 
 Credential-like values are never printed in findings. Detection is heuristic and can produce false positives or miss secrets; review locally and rotate any credential that may have been exposed. Removing a secret from the latest commit does not remove it from Git history.
@@ -93,6 +93,7 @@ Credential-like values are never printed in findings. Detection is heuristic and
 - `.git`, other version-control metadata, virtual environments, dependency folders, build outputs, and common caches are skipped.
 - Symbolic links are not followed, so files and directories outside the selected repository are not scanned through symlinks.
 - Binary files are not inspected for text-based secret patterns.
+- Private-key header checks currently inspect text files ending in `.pem` or `.key`; other extensions and binary key containers are outside this check.
 - Only files up to 1 MB are inspected for text patterns by default; unusually large files are still checked against the 10 MB size warning threshold.
 - If the operating system prevents RepoGuard from reading part of the repository, it reports a scan-coverage warning. In that situation, absence checks for tests and CI are withheld because the scan cannot establish that those files are missing.
 
