@@ -142,8 +142,8 @@ def test_markdown_horizontal_rule_is_not_a_conflict_marker(tmp_path):
 def test_additional_provider_token_formats_are_detected(tmp_path):
     repo = make_repo(tmp_path)
     (repo / "settings.py").write_text(
-        'SLACK_TOKEN = "xoxb-' + 'A' * 20 + '"\\n'
-        'STRIPE_KEY = "sk_live_' + 'B' * 24 + '"\\n',
+        'SLACK_TOKEN = "xoxb-' + 'A' * 20 + '"\n'
+        'STRIPE_KEY = "sk_live_' + 'B' * 24 + '"\n',
         encoding="utf-8",
     )
 
@@ -157,9 +157,9 @@ def test_additional_provider_token_formats_are_detected(tmp_path):
 def test_environment_lookups_and_obvious_placeholders_are_not_reported(tmp_path):
     repo = make_repo(tmp_path)
     (repo / "settings.py").write_text(
-        'API_KEY = os.environ.get("API_KEY")\\n'
-        'SECRET = "replace-with-your-real-secret-value"\\n'
-        'PASSWORD = "changeme"\\n',
+        'API_KEY = os.environ.get("API_KEY")\n'
+        'SECRET = "replace-with-your-real-secret-value"\n'
+        'PASSWORD = "changeme"\n',
         encoding="utf-8",
     )
 
