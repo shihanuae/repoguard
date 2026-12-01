@@ -1,6 +1,7 @@
 """Repository checks with conservative, explainable heuristics."""
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from dataclasses import asdict, dataclass
@@ -61,15 +62,17 @@ def _tracked_files(root: Path) -> set[str] | None:
 
 
 def _iter_files(root: Path) -> Iterable[Path]:
-    for path in root.rglob("*"):
-        try:
-            relative = path.relative_to(root)
-        except ValueError:
-            continue
-        if any(part in SKIP_DIRS for part in relative.parts):
-            continue
-        if path.is_file() and not path.is_symlink():
-            yield path
+    """Walk without following symlinks or descending into generated/dependency trees."""
+    for current, directories, filenames in os.walk(root, topdown=True, followlinks=False):
+        current_path = Path(current)
+        directories[:] = [
+            name for name in directories
+            if name not in SKIP_DIRS and not (current_path / name).is_symlink()
+        ]
+        for filename in filenames:
+            path = current_path / filename
+            if not path.is_symlink() and path.is_file():
+                yield path
 
 
 def _is_text_candidate(path: Path) -> bool:
