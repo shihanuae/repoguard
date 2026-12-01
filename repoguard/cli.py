@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .scanner import scan_repository, summarize
+from .scanner import Finding, scan_repository, summarize
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -21,6 +21,25 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--fail-on", choices=("high", "warning", "never"), default="high",
                         help="exit non-zero at this severity (default: high)")
     return parser
+
+
+def _remediation(item: Finding) -> str:
+    if item.title == "Environment file is tracked by Git":
+        return "Remove the file from Git tracking, keep local values out of commits, and rotate any real credentials. Check Git history too."
+    if item.title.startswith("Possible "):
+        return "Verify the value locally. If it is real, revoke or rotate it and move the replacement into a secure secret store."
+    if item.title == "Unresolved merge-conflict marker":
+        return "Resolve the conflict in this file, then review the surrounding code before committing."
+    if item.title == "Large file in repository":
+        return "Confirm the file belongs in source control; consider Git LFS or external artifact storage."
+    if item.title.startswith("Missing "):
+        label = item.title.removeprefix("Missing ")
+        return f"Add a useful {label} at the repository root."
+    if item.title == "No obvious test files found":
+        return "Add automated tests for the project's core behavior and run them in CI."
+    if item.title == "No GitHub Actions workflow found":
+        return "Consider adding a CI workflow that installs the project and runs its tests."
+    return "Review this finding and decide whether the repository needs a change."
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -43,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
         for item in findings:
             location = f" ({item.path}" + (f":{item.line}" if item.line else "") + ")" if item.path else ""
             print(f"[{item.severity.upper()}] {item.title}{location}\n  {item.detail}")
+            print(f"  Next step: {_remediation(item)}")
         print("\nNote: RepoGuard uses heuristics. Review findings manually; a clean scan does not prove a repository is secure.")
 
     if args.fail_on == "never":
