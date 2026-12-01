@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "repoguard-cli"
+version = "0.1.0"
+description = "A fast, local-first repository hygiene and risk scanner."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "RepoGuard contributors" }]
+keywords = ["repository", "security", "developer-tools", "cli", "hygiene"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Security",
+]
+dependencies = []
+
+[project.scripts]
+repoguard = "repoguard.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["repoguard*"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
