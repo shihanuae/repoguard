@@ -14,6 +14,15 @@ def test_json_output_is_machine_readable(tmp_path, capsys):
     assert isinstance(output["findings"], list)
 
 
+def test_human_output_includes_actionable_next_steps(tmp_path, capsys):
+    main([str(tmp_path)])
+    output = capsys.readouterr().out
+
+    assert "Findings:" in output
+    assert "Next step:" in output
+    assert "README" in output
+
+
 def test_warning_threshold_changes_exit_code(tmp_path, capsys):
     assert main([str(tmp_path)]) == 0
     capsys.readouterr()
