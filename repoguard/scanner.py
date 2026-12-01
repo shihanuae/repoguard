@@ -6,7 +6,7 @@ import re
 import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Iterable
+from typing import Callable, Iterable
 
 SKIP_DIRS = {
     ".git", ".hg", ".svn", ".venv", "venv", "env", "node_modules",
@@ -65,9 +65,13 @@ def _tracked_files(root: Path) -> set[str] | None:
     return {item for item in result.stdout.split("\0") if item}
 
 
-def _iter_files(root: Path) -> Iterable[Path]:
-    """Walk without following symlinks or descending into generated/dependency trees."""
-    for current, directories, filenames in os.walk(root, topdown=True, followlinks=False):
+def _iter_files(
+    root: Path, *, on_error: Callable[[OSError], None] | None = None
+) -> Iterable[Path]:
+    """Walk without following symlinks; optionally report directories that cannot be read."""
+    for current, directories, filenames in os.walk(
+        root, topdown=True, followlinks=False, onerror=on_error
+    ):
         current_path = Path(current)
         directories[:] = [
             name for name in directories
@@ -109,10 +113,28 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
         raise ValueError("max_file_bytes must be non-negative")
 
     findings: list[Finding] = []
-    top_files = {
-        p.name.lower() for p in root.iterdir()
-        if p.is_file() and not p.is_symlink()
-    }
+    def report_inspection_error(error: OSError) -> None:
+        raw_path = getattr(error, "filename", None)
+        display_path = None
+        if raw_path:
+            try:
+                display_path = Path(raw_path).relative_to(root).as_posix()
+            except (ValueError, OSError):
+                display_path = Path(raw_path).name
+        findings.append(Finding(
+            "scan_coverage", "warning", "Could not inspect part of repository",
+            "The operating system denied access or returned an I/O error. Findings may be incomplete for this path.",
+            display_path,
+        ))
+
+    try:
+        top_files = {
+            p.name.lower() for p in root.iterdir()
+            if p.is_file() and not p.is_symlink()
+        }
+    except OSError as error:
+        report_inspection_error(error)
+        top_files = set()
 
     required = {
         "README": ("readme.md", "readme", "readme.rst", "readme.txt"),
@@ -124,7 +146,7 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
             findings.append(Finding("project_basics", "warning", f"Missing {label}",
                                     f"Add a {label} file so contributors and tools know how to use or handle this project."))
 
-    all_files = list(_iter_files(root))
+    all_files = list(_iter_files(root, on_error=report_inspection_error))
     relative_files = {p.relative_to(root).as_posix() for p in all_files}
     lower_paths = {p.lower() for p in relative_files}
 
@@ -151,7 +173,8 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
         rel = path.relative_to(root).as_posix()
         try:
             size = path.stat().st_size
-        except OSError:
+        except OSError as error:
+            report_inspection_error(error)
             continue
         if size > 10_000_000:
             findings.append(Finding("repository_hygiene", "warning", "Large file in repository",
@@ -160,7 +183,10 @@ def scan_repository(target: str | Path, *, max_file_bytes: int = 1_000_000) -> l
             continue
         try:
             content = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeError):
+        except OSError as error:
+            report_inspection_error(error)
+            continue
+        except UnicodeError:
             continue
         for line_no, line in enumerate(content.splitlines(), 1):
             if CONFLICT_MARKER.match(line):
