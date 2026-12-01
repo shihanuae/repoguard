@@ -65,9 +65,11 @@ Credential-like values are never printed in findings. Detection is heuristic and
 
 - All scanning happens on your machine.
 - RepoGuard does not upload repository contents or make network requests.
-- `.git`, virtual environments, dependency folders, build outputs, and common caches are skipped.
+- `.git`, other version-control metadata, virtual environments, dependency folders, build outputs, and common caches are skipped.
+- Symbolic links are not followed, so files and directories outside the selected repository are not scanned through symlinks.
 - Binary files are not inspected for text-based secret patterns.
-- Only files up to 1 MB are inspected for text patterns by default.
+- Only files up to 1 MB are inspected for text patterns by default; unusually large files are still checked against the 10 MB size warning threshold.
+- If the operating system prevents RepoGuard from reading part of the repository, it reports a scan-coverage warning. In that situation, absence checks for tests and CI are withheld because the scan cannot establish that those files are missing.
 
 ## Licence
 
