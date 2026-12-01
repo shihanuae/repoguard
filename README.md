@@ -96,6 +96,12 @@ Credential-like values are never printed in findings. Detection is heuristic and
 - Only files up to 1 MB are inspected for text patterns by default; unusually large files are still checked against the 10 MB size warning threshold.
 - If the operating system prevents RepoGuard from reading part of the repository, it reports a scan-coverage warning. In that situation, absence checks for tests and CI are withheld because the scan cannot establish that those files are missing.
 
+## Feedback and bug reports
+
+RepoGuard is early-stage, and practical feedback is welcome. If you try it, please report false positives, missed findings, installation problems, or confusing output through the [beta feedback form](https://github.com/shihanuae/repoguard/issues/new?template=beta_feedback.yml). For reproducible crashes or incorrect behaviour, use the [bug report form](https://github.com/shihanuae/repoguard/issues/new?template=bug_report.yml).
+
+Please do not post real credentials, tokens, private keys, private repository contents, or personal data in public issues. Use synthetic examples and redact local usernames and paths.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
