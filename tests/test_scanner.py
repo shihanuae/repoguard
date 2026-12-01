@@ -65,3 +65,47 @@ def test_negative_file_limit_is_rejected(tmp_path):
 
     with pytest.raises(ValueError, match="max_file_bytes"):
         scan_repository(tmp_path, max_file_bytes=-1)
+
+
+def test_untracked_env_file_is_not_reported_as_committed(tmp_path):
+    import subprocess
+
+    repo = make_repo(tmp_path)
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    (repo / ".env").write_text("APP_MODE=development\\n", encoding="utf-8")
+    findings = scan_repository(repo)
+    assert not any(f.title == "Environment file is tracked by Git" for f in findings)
+
+
+def test_env_example_is_not_reported_when_tracked(tmp_path):
+    import subprocess
+
+    repo = make_repo(tmp_path)
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    (repo / ".env.example").write_text("APP_MODE=development\\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", ".env.example"], check=True)
+    findings = scan_repository(repo)
+    assert not any(f.title == "Environment file is tracked by Git" for f in findings)
+
+
+def test_large_file_is_reported(tmp_path):
+    repo = make_repo(tmp_path)
+    large = repo / "archive.bin"
+    with large.open("wb") as handle:
+        handle.truncate(10_000_001)
+    findings = scan_repository(repo)
+    assert any(f.title == "Large file in repository" and f.path == "archive.bin" for f in findings)
+
+
+def test_secret_scan_respects_file_size_limit(tmp_path):
+    repo = make_repo(tmp_path)
+    token = "ghp_" + "A" * 36
+    (repo / "settings.py").write_text(f'TOKEN = "{token}"\\n', encoding="utf-8")
+    findings = scan_repository(repo, max_file_bytes=1)
+    assert not any(f.check == "secret_hygiene" for f in findings)
+
+
+def test_zero_file_size_limit_is_valid(tmp_path):
+    repo = make_repo(tmp_path)
+    findings = scan_repository(repo, max_file_bytes=0)
+    assert isinstance(findings, list)
