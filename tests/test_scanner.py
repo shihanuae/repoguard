@@ -158,7 +158,7 @@ def test_environment_lookups_and_obvious_placeholders_are_not_reported(tmp_path)
     repo = make_repo(tmp_path)
     (repo / "settings.py").write_text(
         'API_KEY = os.environ.get("API_KEY")\n'
-        'SECRET = "replace-with-your-real-secret-value"\n'
+        'SECRET = "replace-me-with-your-real-secret-value"\n'
         'PASSWORD = "changeme"\n',
         encoding="utf-8",
     )
