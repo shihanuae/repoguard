@@ -72,7 +72,7 @@ def test_untracked_env_file_is_not_reported_as_committed(tmp_path):
 
     repo = make_repo(tmp_path)
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    (repo / ".env").write_text("APP_MODE=development\\n", encoding="utf-8")
+    (repo / ".env").write_text("APP_MODE=development\n", encoding="utf-8")
     findings = scan_repository(repo)
     assert not any(f.title == "Environment file is tracked by Git" for f in findings)
 
@@ -82,7 +82,7 @@ def test_env_example_is_not_reported_when_tracked(tmp_path):
 
     repo = make_repo(tmp_path)
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    (repo / ".env.example").write_text("APP_MODE=development\\n", encoding="utf-8")
+    (repo / ".env.example").write_text("APP_MODE=development\n", encoding="utf-8")
     subprocess.run(["git", "-C", str(repo), "add", ".env.example"], check=True)
     findings = scan_repository(repo)
     assert not any(f.title == "Environment file is tracked by Git" for f in findings)
@@ -100,7 +100,7 @@ def test_large_file_is_reported(tmp_path):
 def test_secret_scan_respects_file_size_limit(tmp_path):
     repo = make_repo(tmp_path)
     token = "ghp_" + "A" * 36
-    (repo / "settings.py").write_text(f'TOKEN = "{token}"\\n', encoding="utf-8")
+    (repo / "settings.py").write_text(f'TOKEN = "{token}"\n', encoding="utf-8")
     findings = scan_repository(repo, max_file_bytes=1)
     assert not any(f.check == "secret_hygiene" for f in findings)
 
@@ -114,12 +114,12 @@ def test_unresolved_merge_conflict_markers_are_reported(tmp_path):
     repo = make_repo(tmp_path)
     source = repo / "app.py"
     source.write_text(
-        "def value():\\n"
-        "<<<<<<< HEAD\\n"
-        "    return 1\\n"
-        "=======\\n"
-        "    return 2\\n"
-        ">>>>>>> feature-branch\\n",
+        "def value():\n"
+        "<<<<<<< HEAD\n"
+        "    return 1\n"
+        "=======\n"
+        "    return 2\n"
+        ">>>>>>> feature-branch\n",
         encoding="utf-8",
     )
 
@@ -133,7 +133,7 @@ def test_unresolved_merge_conflict_markers_are_reported(tmp_path):
 
 def test_markdown_horizontal_rule_is_not_a_conflict_marker(tmp_path):
     repo = make_repo(tmp_path)
-    (repo / "notes.md").write_text("# Notes\\n\\n---\\n", encoding="utf-8")
+    (repo / "notes.md").write_text("# Notes\n\n---\n", encoding="utf-8")
 
     findings = scan_repository(repo)
     assert not any(f.title == "Unresolved merge-conflict marker" for f in findings)
