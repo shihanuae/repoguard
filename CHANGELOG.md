@@ -11,3 +11,4 @@
 - Scope tracked environment-file checks to the selected scan directory, including scans of nested folders.
 - Document a complete isolated-environment installation and first-scan workflow.
 - Clarify that Git is optional and only required for tracked environment-file detection.
+- Add structured public beta-feedback and bug-report forms with explicit guidance not to disclose secrets or private code.
