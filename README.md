@@ -1,5 +1,7 @@
 # RepoGuard
 
+[![CI](https://github.com/shihanuae/repoguard/actions/workflows/ci.yml/badge.svg)](https://github.com/shihanuae/repoguard/actions/workflows/ci.yml)
+
 **A fast, local-first repository hygiene and risk scanner.** RepoGuard checks for missing project essentials, absent test/CI signals, tracked environment files, credential-like strings, and unusually large files. It runs locally, needs no API key, and has no runtime dependencies.
 
 > RepoGuard is an early-stage developer tool using explainable heuristics. It is not a secret-management system, malware scanner, compliance product, or substitute for a professional security review. A clean scan does not prove a repository is secure.
