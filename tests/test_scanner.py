@@ -178,6 +178,22 @@ def test_additional_provider_token_formats_are_detected(tmp_path):
     assert "Possible Stripe secret key" in titles
 
 
+def test_private_key_headers_are_detected_in_pem_and_key_files(tmp_path):
+    repo = make_repo(tmp_path)
+    fixtures = {
+        "rsa.pem": "-----BEGIN RSA PRIVATE KEY-----",
+        "service.key": "-----BEGIN PRIVATE KEY-----",
+        "legacy.pem": "-----BEGIN DSA PRIVATE KEY-----",
+        "encrypted.pem": "-----BEGIN ENCRYPTED PRIVATE KEY-----",
+    }
+    for filename, header in fixtures.items():
+        (repo / filename).write_text(header + "\\nsynthetic-test-material\\n", encoding="utf-8")
+
+    findings = [f for f in scan_repository(repo) if f.title == "Possible Private key material"]
+    assert {f.path for f in findings} == set(fixtures)
+    assert all(f.severity == "high" for f in findings)
+
+
 def test_environment_lookups_and_obvious_placeholders_are_not_reported(tmp_path):
     repo = make_repo(tmp_path)
     (repo / "settings.py").write_text(

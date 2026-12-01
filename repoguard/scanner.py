@@ -15,7 +15,7 @@ SKIP_DIRS = {
 }
 TEXT_SUFFIXES = {
     ".py", ".js", ".jsx", ".ts", ".tsx", ".json", ".yaml", ".yml",
-    ".toml", ".ini", ".cfg", ".env", ".sh", ".bash", ".md", ".txt",
+    ".toml", ".ini", ".cfg", ".env", ".pem", ".key", ".sh", ".bash", ".md", ".txt",
     ".html", ".css", ".scss", ".sql", ".xml", ".properties", ".conf",
 }
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -24,7 +24,7 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("GitHub fine-grained token", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{40,}\b")),
     ("Slack token", re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b")),
     ("Stripe secret key", re.compile(r"\b(?:sk|rk)_(?:live|test)_[0-9A-Za-z]{16,}\b")),
-    ("Private key material", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
+    ("Private key material", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----")),
 )
 GENERIC_CREDENTIAL_PATTERN = re.compile(
     r"(?i)\b(?:api[_-]?key|secret(?:[_-]?key)?|password|access[_-]?token)\b"
