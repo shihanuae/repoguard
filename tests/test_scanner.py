@@ -97,13 +97,14 @@ def test_tracked_env_checks_are_scoped_to_selected_subdirectory(tmp_path):
     (repo / ".env").write_text("ROOT_SECRET=not-a-real-value\n", encoding="utf-8")
     (selected / "app.py").write_text("print('hello')\n", encoding="utf-8")
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    subprocess.run(["git", "-C", str(repo), "add", ".env", "packages/app/app.py"], check=True)
+    subprocess.run(["git", "-C", str(repo), "add", "-f", ".env"], check=True)
+    subprocess.run(["git", "-C", str(repo), "add", "packages/app/app.py"], check=True)
 
     findings = scan_repository(selected)
     assert not any(f.title == "Environment file is tracked by Git" for f in findings)
 
     (selected / ".env").write_text("APP_MODE=development\n", encoding="utf-8")
-    subprocess.run(["git", "-C", str(repo), "add", "packages/app/.env"], check=True)
+    subprocess.run(["git", "-C", str(repo), "add", "-f", "packages/app/.env"], check=True)
     findings = scan_repository(selected)
     env_findings = [f for f in findings if f.title == "Environment file is tracked by Git"]
     assert len(env_findings) == 1
