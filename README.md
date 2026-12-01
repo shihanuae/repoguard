@@ -8,7 +8,7 @@
 
 ## Install
 
-Requires Python 3.10 or newer and Git.
+Requires Python 3.10 or newer. Git is optional, but needed to detect tracked `.env` files; all other checks also work on non-Git directories.
 
 Clone the repository, create an isolated environment, and install RepoGuard:
 
