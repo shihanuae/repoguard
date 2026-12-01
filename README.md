@@ -102,6 +102,10 @@ RepoGuard is early-stage, and practical feedback is welcome. If you try it, plea
 
 Please do not post real credentials, tokens, private keys, private repository contents, or personal data in public issues. Use synthetic examples and redact local usernames and paths.
 
+## Beta testing
+
+A short [five-minute beta testing checklist](BETA_TESTING.md) explains how to try the CLI, what to validate, and how to send safe, useful feedback.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
